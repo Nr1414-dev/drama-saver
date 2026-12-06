@@ -8,7 +8,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dramasaver.app.data.DownloadHelper
 import com.dramasaver.app.data.DramaBearApi
+import com.dramasaver.app.data.HomeRepository
 import com.dramasaver.app.data.SavedRepository
+import com.dramasaver.app.model.DramaItem
 import com.dramasaver.app.model.Episode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -28,6 +30,9 @@ class DramaViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var dramaId by mutableStateOf("")
         private set
+    /** Judul drama yang episodenya sedang ditampilkan (dari Beranda). */
+    var dramaTitle by mutableStateOf("")
+        private set
     var referer by mutableStateOf("")
         private set
     var host by mutableStateOf("")
@@ -38,22 +43,67 @@ class DramaViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var savedFiles by mutableStateOf<List<File>>(emptyList())
         private set
+    /** Tab: 0 = Beranda, 1 = Cari Episode, 2 = Tersimpan. */
     var selectedTab by mutableStateOf(0)
         private set
 
+    // --- Beranda ---
+    var homeItems by mutableStateOf<List<DramaItem>>(emptyList())
+        private set
+    var homeLoading by mutableStateOf(false)
+        private set
+    var homeError by mutableStateOf<String?>(null)
+        private set
+    var homeQuery by mutableStateOf("")
+        private set
+
     private var pollingActive = false
+
+    init {
+        // Beranda langsung dimuat saat app dibuka — Hadi: "pas buka itu
+        // langsung muncul dramanya".
+        loadHome()
+    }
 
     fun updateInput(value: String) {
         input = value
     }
 
+    fun updateHomeQuery(value: String) {
+        homeQuery = value
+    }
+
     fun selectTab(tab: Int) {
         selectedTab = tab
-        if (tab == 1) refreshSaved()
+        if (tab == 2) refreshSaved()
     }
 
     fun clearError() {
         errorMessage = null
+    }
+
+    /** Muat daftar Beranda (dipanggil otomatis saat app dibuka + tombol Refresh). */
+    fun loadHome() {
+        if (homeLoading) return
+        homeLoading = true
+        homeError = null
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { HomeRepository.fetchHome() }
+            homeLoading = false
+            result
+                .onSuccess { homeItems = it }
+                .onFailure { e -> homeError = e.message ?: "Gagal memuat daftar drama." }
+        }
+    }
+
+    /** Ketuk drama di Beranda -> langsung ke daftar episode-nya. */
+    fun openDrama(item: DramaItem) {
+        input = "https://dramabear.app/drama/${item.slug}"
+        loadEpisodes(
+            DramaBearApi.ParsedInput(item.id, "https://dramabear.app/drama/${item.slug}"),
+            title = item.title,
+        )
+        selectTab(1)
     }
 
     /** Cari episode dari input (link / ID / URL poster). */
@@ -64,7 +114,12 @@ class DramaViewModel(application: Application) : AndroidViewModel(application) {
                 "Tempel link DramaBear, URL poster, atau angka ID saja (contoh: 10547)."
             return
         }
+        loadEpisodes(parsed, title = null)
+    }
+
+    private fun loadEpisodes(parsed: DramaBearApi.ParsedInput, title: String?) {
         dramaId = parsed.dramaId
+        dramaTitle = title.orEmpty()
         referer = parsed.referer
         isLoading = true
         errorMessage = null

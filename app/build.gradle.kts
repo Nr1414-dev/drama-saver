@@ -12,8 +12,8 @@ android {
         applicationId = "com.dramasaver.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0-mvp"
+        versionCode = 2
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -58,6 +58,14 @@ dependencies {
 
     // HTTP client untuk API DramaBear (https://dramabear.app/api/eps/<id>).
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // Parsing HTML halaman utama DramaBear untuk tab Beranda. Tidak ada API
+    // daftar publik — /api/list, /api/trending, /api/foryou, /api/search
+    // semuanya 404 (dicek 6 Des 2026); hanya /api/eps/<id> yang jalan.
+    implementation("org.jsoup:jsoup:1.18.1")
+
+    // Memuat poster drama di tab Beranda.
+    implementation("io.coil-kt:coil-compose:2.7.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

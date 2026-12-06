@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,9 +22,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -44,11 +47,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import coil.compose.AsyncImage
+import com.dramasaver.app.model.DramaItem
 import com.dramasaver.app.model.Episode
 import com.dramasaver.app.ui.DramaViewModel
 import com.dramasaver.app.ui.VideoPlayerActivity
@@ -58,8 +66,10 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Drama Saver MVP — simpan video drama dari DramaBear.
+ * Drama Saver v1.1 — simpan video drama dari DramaBear.
  *
+ * Tab 0 "Beranda" (utama, dimuat otomatis saat app dibuka): daftar drama
+ * dari halaman utama DramaBear — ketuk satu drama untuk ke episode-nya.
  * Tab 1 "Cari Episode": tempel link / ID / URL poster DramaBear, tampilkan
  * daftar episode dari API, putar streaming atau download per episode.
  * Tab 2 "Tersimpan": daftar file di Download/DramaSaver/, putar atau hapus.
@@ -156,27 +166,207 @@ private fun DramaSaverScreen(viewModel: DramaViewModel) {
             Tab(
                 selected = viewModel.selectedTab == 0,
                 onClick = { viewModel.selectTab(0) },
-                text = { Text("Cari Episode") },
+                text = { Text("Beranda") },
             )
             Tab(
                 selected = viewModel.selectedTab == 1,
                 onClick = { viewModel.selectTab(1) },
+                text = { Text("Cari Episode") },
+            )
+            Tab(
+                selected = viewModel.selectedTab == 2,
+                onClick = { viewModel.selectTab(2) },
                 text = { Text("Tersimpan (${viewModel.savedFiles.size})") },
             )
         }
         Spacer(modifier = Modifier.height(12.dp))
 
-        if (viewModel.selectedTab == 0) {
-            SearchTab(
+        when (viewModel.selectedTab) {
+            0 -> HomeTab(viewModel = viewModel)
+            1 -> SearchTab(
                 viewModel = viewModel,
                 onPlay = ::playRemote,
             )
-        } else {
-            SavedTab(
+            else -> SavedTab(
                 viewModel = viewModel,
                 permissionGranted = permissionGranted,
                 onPlaySaved = ::playSaved,
             )
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.HomeTab(viewModel: DramaViewModel) {
+    OutlinedTextField(
+        value = viewModel.homeQuery,
+        onValueChange = { viewModel.updateHomeQuery(it) },
+        label = { Text("Cari judul drama...") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (viewModel.homeItems.isEmpty()) {
+                "Daftar drama dari dramabear.app"
+            } else {
+                "${viewModel.homeItems.size} drama"
+            },
+            color = Color(0xFF9E9E9E),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f),
+        )
+        OutlinedButton(
+            onClick = { viewModel.loadHome() },
+            enabled = !viewModel.homeLoading,
+        ) {
+            Text(if (viewModel.homeLoading) "Memuat..." else "Refresh")
+        }
+    }
+
+    if (viewModel.homeLoading && viewModel.homeItems.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 32.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator()
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Memuat daftar drama...",
+                    color = Color(0xFF9E9E9E),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        return
+    }
+
+    viewModel.homeError?.let { message ->
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = message,
+            color = Color(0xFFFF8A80),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(onClick = { viewModel.loadHome() }) {
+            Text("Coba lagi")
+        }
+    }
+
+    val query = viewModel.homeQuery.trim()
+    val filtered = if (query.isBlank()) {
+        viewModel.homeItems
+    } else {
+        viewModel.homeItems.filter { it.title.contains(query, ignoreCase = true) }
+    }
+
+    if (viewModel.homeItems.isEmpty() && viewModel.homeError == null && !viewModel.homeLoading) {
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = "Belum ada daftar drama. Ketuk Refresh.",
+            color = Color(0xFF9E9E9E),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        return
+    }
+
+    if (filtered.isEmpty() && viewModel.homeItems.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = "Tidak ada drama dengan judul \"$query\".",
+            color = Color(0xFF9E9E9E),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        return
+    }
+
+    Spacer(modifier = Modifier.height(8.dp))
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.weight(1f),
+    ) {
+        if (query.isBlank()) {
+            // Dikelompokkan per seksi sesuai urutan di halaman utama.
+            val sections = filtered.map { it.section }.distinct()
+            for (section in sections) {
+                item(key = "header-$section") {
+                    Text(
+                        text = section,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                items(
+                    items = filtered.filter { it.section == section },
+                    key = { it.slug },
+                ) { item ->
+                    DramaCard(item = item, onClick = { viewModel.openDrama(item) })
+                }
+            }
+        } else {
+            items(items = filtered, key = { it.slug }) { item ->
+                DramaCard(item = item, onClick = { viewModel.openDrama(item) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun DramaCard(item: DramaItem, onClick: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A22)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AsyncImage(
+                model = item.posterUrl,
+                contentDescription = item.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(width = 72.dp, height = 108.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFF2A2A33)),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.title,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "${item.section} • ID ${item.id}",
+                    color = Color(0xFF9E9E9E),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Ketuk untuk lihat episode",
+                    color = Color(0xFF9E9E9E),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
     }
 }
@@ -244,7 +434,8 @@ private fun ColumnScope.SearchTab(
     if (viewModel.episodes.isNotEmpty()) {
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Drama ${viewModel.dramaId} — ${viewModel.episodes.size} episode" +
+            text = "${viewModel.dramaTitle.ifBlank { "Drama ${viewModel.dramaId}" }} — " +
+                "${viewModel.episodes.size} episode" +
                 if (viewModel.host.isNotBlank()) " (${viewModel.host})" else "",
             color = Color.White,
             style = MaterialTheme.typography.titleMedium,
