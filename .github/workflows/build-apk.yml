@@ -1,0 +1,43 @@
+name: Build APK (debug)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        # Runner ubuntu-latest sudah membawa Android SDK terpasang
+        # (/usr/local/lib/android/sdk). Jangan pakai
+        # android-actions/setup-android@v3: action itu menjalankan
+        # `sdkmanager tools` dan paket `tools` sudah tidak ada lagi di
+        # Google, sehingga step-nya gagal. Instal langsung paket yang
+        # dibutuhkan proyek (compileSdk 34, AGP 8.5.2 -> build-tools 34.0.0).
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: drama-saver-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
