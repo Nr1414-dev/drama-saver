@@ -119,6 +119,21 @@ jangan diulang). Jalur yang jalan:
    (file .mp4 diputar offline; file .m3u8 umumnya tidak bisa offline —
    lihat batasan di atas) atau **Hapus**.
 
-## Hasil akhir — APK
+## Hasil akhir — APK sudah ada (6 Des 2026 ~10:10 WIB)
 
-*(Diisi setelah workflow GitHub Actions hijau: link repo, run ID, path + ukuran + SHA APK.)*
+- Repo: https://github.com/Nr1414-dev/drama-saver (branch main, commit terakhir 2eaed39)
+- Workflow GitHub Actions "Build APK (debug)", run ID **47601711078** — **HIJAU**.
+- Perbaikan CI yang dibutuhkan sampai hijau (2 putaran): (1) `Modifier.weight`
+  di dalam `SearchTab`/`SavedTab` tidak ter-resolve karena fungsi itu bukan
+  ColumnScope — diubah jadi `ColumnScope` receiver; (2) `fun setInput`
+  bentrok JVM signature dengan setter properti `input` — di-rename jadi
+  `updateInput`.
+- Build lokal di VM ini tetap tidak dicoba (Gradle butuh TCP loopback Java
+  yang dicegat sandbox — sudah terbukti di proyek Muse Holder).
+- **File APK final: `apk-dari-github/DramaSaver.apk`** (9,7 MB, SHA-256
+  `ad5cc95f1544630861987c3cca983bd455a91bbd2bb2e7ae8cd1dc61cca7b188`,
+  terverifikasi sebagai Android package). Hanya hasil download yang
+  di-rename dari `app-debug.apk`, isi app tidak diubah.
+- Cara install: kirim file `DramaSaver.apk` ke HP, buka file-nya, izinkan
+  "Install dari sumber tidak dikenal" kalau diminta, install. Lalu coba
+  dengan ID contoh `10547` (Giantess Tribe, 60 episode).
