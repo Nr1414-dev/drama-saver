@@ -188,7 +188,7 @@ private fun ColumnScope.SearchTab(
 ) {
     OutlinedTextField(
         value = viewModel.input,
-        onValueChange = { viewModel.setInput(it) },
+        onValueChange = { viewModel.updateInput(it) },
         label = { Text("Link / ID DramaBear") },
         placeholder = { Text("Contoh: 10547") },
         singleLine = true,

@@ -43,7 +43,7 @@ class DramaViewModel(application: Application) : AndroidViewModel(application) {
 
     private var pollingActive = false
 
-    fun setInput(value: String) {
+    fun updateInput(value: String) {
         input = value
     }
 
